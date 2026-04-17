@@ -81,6 +81,8 @@ class EncoderLayer(nn.Module):
         # Define any layers you'll need in the forward pass
         self.mha = MultiHeadAttention(self.num_heads, self.embedding_dim, qk_length=self.qk_length, value_length=self.value_length)
         self.ffn = FeedForwardNN(self.embedding_dim, self.ffn_hidden_dim)
+        self.norm1 = nn.LayerNorm(self.embedding_dim)
+        self.norm2 = nn.LayerNorm(self.embedding_dim)
         #raise NotImplementedError("Need to implement vocab initialization.")
 
     def forward(
@@ -148,7 +150,7 @@ class Encoder(nn.Module):
         # so we'll have to first create some kind of embedding
         # and then use the other layers we've implemented to
         # build out the Transformer encoder.
-        self.positional_embedding = PositionalEncoding(self.vocab_size)
+        self.positional_embedding = PositionalEncoding(self.embedding_dim, dropout, max_length)
         self.token_embedding = nn.Embedding(self.vocab_size, self.embedding_dim)
         self.layers = nn.ModuleList([EncoderLayer(self.num_heads, self.embedding_dim, self.ffn_hidden_dim, self.qk_length, self.value_length, 0) for i in range(6)])
         #raise NotImplementedError("Need to implement Encoder layers")
@@ -158,9 +160,8 @@ class Encoder(nn.Module):
         """
         The forward pass of the Encoder.
         """
-        pos_encoding = self.positional_embedding.forward(x)
         x = self.token_embedding(x)
-        x += pos_encoding
+        x = self.positional_embedding(x)
         for layer in self.layers:
             x = layer.forward(x, src_mask)
         return x

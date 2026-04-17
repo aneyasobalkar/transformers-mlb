@@ -129,6 +129,7 @@ class Decoder(nn.Module):
         self.positional_embedding = PositionalEncoding(self.embedding_dim)
         self.token_embedding = nn.Embedding(self.vocab_size, self.embedding_dim)
         self.layers = nn.ModuleList([DecoderLayer(self.num_heads, self.embedding_dim, self.ffn_hidden_dim, self.qk_length, self.value_length) for i in range(6)])
+        self.linear_layer = nn.Linear(in_features = 32, out_features = 100)
         #raise NotImplementedError("Need to implement Decoder layers")
 
     def forward(
@@ -145,5 +146,5 @@ class Decoder(nn.Module):
         x = self.positional_embedding(x)
         for layer in self.layers:
             x = layer.forward(x, enc_x, tgt_mask, src_mask)
-        return x
+        return self.linear_layer(x)
         #raise NotImplementedError("Need to implement forward pass of Decoder")

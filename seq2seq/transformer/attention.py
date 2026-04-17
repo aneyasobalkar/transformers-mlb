@@ -60,7 +60,7 @@ class MultiHeadAttention(nn.Module):
         assert C // self.num_heads == vec_length, (
             "Input tensor does not have the correct shape for splitting."
         )
-        return x.view((B, self.num_heads, T, vec_length))
+        return x.reshape(B, T, self.num_heads, vec_length).permute(0,2,1,3)
         #raise NotImplementedError("Need to implement split_heads")
 
     def combine_heads(self, x: torch.Tensor) -> torch.Tensor:
@@ -76,7 +76,7 @@ class MultiHeadAttention(nn.Module):
             torch.Tensor of shape (B, T, num_heads * vec_length)
         """
         B, num_heads, T, vec_length = x.size()
-        return x.view((B, T, num_heads*vec_length))
+        return x.permute(0, 2, 1, 3).contiguous().reshape(B, T, num_heads*vec_length)
         #raise NotImplementedError("Need to implement combine_heads")
 
     def scaled_dot_product_attention(
@@ -96,14 +96,13 @@ class MultiHeadAttention(nn.Module):
             V: torch.Tensor of shape (B, num_heads, T, value_length)
             mask: Optional boolean torch.Tensor, broadcasttable to (B, num_heads, T, T).
         """
-        q_kT = Q.matmul(K.transpose(-2,-1))
-        scaling_factor = self.qk_length ** 0.5
-        if mask:
-            q_kT = q_kT.masked_fill_(mask == 1, -float('inf'))
-        soft_max_q_kT = nn.functional.softmax(q_kT/scaling_factor)
-        attention = soft_max_q_kT @ V
-        return attention
-
+        qk_length = Q.size()[-1]
+        qk = torch.matmul(Q, torch.permute(K, (0,1,3,2)))
+        if mask is not None:
+            qk = qk.masked_fill(mask, float("-inf"))
+        scaled_qk = qk /(qk_length ** 0.5)
+        softmax_qk = nn.functional.softmax(scaled_qk, dim = -1 )
+        return softmax_qk @ V
         #raise NotImplementedError("Need to implement scaled_dot_product_attention")
 
     def forward(
