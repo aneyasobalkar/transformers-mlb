@@ -35,7 +35,11 @@ class MultiHeadAttention(nn.Module):
 
         # Define any layers you'll need in the forward pass
         # (hint: number of Linear layers needed != 3)
-        raise NotImplementedError("Need to implement MHA layers")
+        self.q = nn.Linear(in_features = embedding_dim, out_features = self.num_heads * self.qk_length)
+        self.k = nn.Linear(in_features = embedding_dim, out_features = self.num_heads * self.qk_length)
+        self.v = nn.Linear(in_features = embedding_dim, out_features = self.num_heads * self.value_length)
+        self.linear_final = nn.Linear(in_features = num_heads * value_length, out_features = embedding_dim )
+        #raise NotImplementedError("Need to implement MHA layers")
 
     def split_heads(self, x: torch.Tensor, vec_length: int) -> torch.Tensor:
         """
@@ -56,8 +60,8 @@ class MultiHeadAttention(nn.Module):
         assert C // self.num_heads == vec_length, (
             "Input tensor does not have the correct shape for splitting."
         )
-
-        raise NotImplementedError("Need to implement split_heads")
+        return x.view((B, self.num_heads, T, vec_length))
+        #raise NotImplementedError("Need to implement split_heads")
 
     def combine_heads(self, x: torch.Tensor) -> torch.Tensor:
         """
@@ -72,8 +76,8 @@ class MultiHeadAttention(nn.Module):
             torch.Tensor of shape (B, T, num_heads * vec_length)
         """
         B, num_heads, T, vec_length = x.size()
-
-        raise NotImplementedError("Need to implement combine_heads")
+        return x.view((B, T, num_heads*vec_length))
+        #raise NotImplementedError("Need to implement combine_heads")
 
     def scaled_dot_product_attention(
         self,
@@ -90,9 +94,17 @@ class MultiHeadAttention(nn.Module):
             Q: torch.Tensor of shape (B, num_heads, T, qk_length)
             K: torch.Tensor of shape (B, num_heads, T, qk_length)
             V: torch.Tensor of shape (B, num_heads, T, value_length)
-            mask: Optional boolean torch.Tensor, broadcastable to (B, num_heads, T, T).
+            mask: Optional boolean torch.Tensor, broadcasttable to (B, num_heads, T, T).
         """
-        raise NotImplementedError("Need to implement scaled_dot_product_attention")
+        q_kT = Q.matmul(K.transpose(-2,-1))
+        scaling_factor = self.qk_length ** 0.5
+        if mask:
+            q_kT = q_kT.masked_fill_(mask == 1, -float('inf'))
+        soft_max_q_kT = nn.functional.softmax(q_kT/scaling_factor)
+        attention = soft_max_q_kT @ V
+        return attention
+
+        #raise NotImplementedError("Need to implement scaled_dot_product_attention")
 
     def forward(
         self,
@@ -113,7 +125,14 @@ class MultiHeadAttention(nn.Module):
         Returns:
             torch.Tensor of shape (B, T, C)
         """
-        raise NotImplementedError("Need to implement forward pass of MHA")
+        projected_Q = self.split_heads(self.q(Q), self.qk_length)
+        projected_K = self.split_heads(self.k(K), self.qk_length )
+        projected_V =self.split_heads( self.v(V), self.value_length  )
+        attention = self.scaled_dot_product_attention(projected_Q, projected_K, projected_V, mask)
+        attention = self.combine_heads(attention)
+        attention = self.linear_final(attention)
+        return attention
+        #raise NotImplementedError("Need to implement forward pass of MHA")
 
 
 
@@ -136,10 +155,16 @@ class FeedForwardNN(nn.Module):
         self.embedding_dim = embedding_dim
 
         # Define any layers you'll need in the forward pass
-        raise NotImplementedError("Need to implement FeedForwardNN layers")
+        self.layers = nn.Sequential(
+            nn.Linear(in_features = embedding_dim, out_features = hidden_dim),
+            nn.ReLU(),
+            nn.Linear(in_features = hidden_dim, out_features = embedding_dim)
+        )
+        #raise NotImplementedError("Need to implement FeedForwardNN layers")
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         """
         The forward pass of the FeedForwardNN.
         """
-        raise NotImplementedError("Need to implement forward pass of FeedForwardNN")
+        return self.layers(x)
+        #raise NotImplementedError("Need to implement forward pass of FeedForwardNN")

@@ -79,7 +79,9 @@ class EncoderLayer(nn.Module):
         self.value_length = value_length
 
         # Define any layers you'll need in the forward pass
-        raise NotImplementedError("Need to implement vocab initialization.")
+        self.mha = MultiHeadAttention(self.num_heads, self.embedding_dim, qk_length=self.qk_length, value_length=self.value_length)
+        self.ffn = FeedForwardNN(self.embedding_dim, self.ffn_hidden_dim)
+        #raise NotImplementedError("Need to implement vocab initialization.")
 
     def forward(
         self, x: torch.Tensor, mask: Optional[torch.Tensor] = None
@@ -87,7 +89,13 @@ class EncoderLayer(nn.Module):
         """
         The forward pass of the EncoderLayer.
         """
-        raise NotImplementedError("Need to implement forward pass of EncoderLayer.")
+        attn_out = self.mha(x.clone(), x.clone(), x.clone(), mask)
+        x = self.norm1(x + attn_out)
+
+        ffn_out = self.ffn(x)
+        x = self.norm2(x + ffn_out)
+        return x
+        #raise NotImplementedError("Need to implement forward pass of EncoderLayer.")
 
 
 class Encoder(nn.Module):
@@ -140,12 +148,21 @@ class Encoder(nn.Module):
         # so we'll have to first create some kind of embedding
         # and then use the other layers we've implemented to
         # build out the Transformer encoder.
-        raise NotImplementedError("Need to implement Encoder layers")
+        self.positional_embedding = PositionalEncoding(self.vocab_size)
+        self.token_embedding = nn.Embedding(self.vocab_size, self.embedding_dim)
+        self.layers = nn.ModuleList([EncoderLayer(self.num_heads, self.embedding_dim, self.ffn_hidden_dim, self.qk_length, self.value_length, 0) for i in range(6)])
+        #raise NotImplementedError("Need to implement Encoder layers")
 
 
     def forward(self, x: torch.Tensor, src_mask: Optional[torch.Tensor] = None) -> torch.Tensor:
         """
         The forward pass of the Encoder.
         """
-        raise NotImplementedError("Need to implement forward pass of Encoder")
+        pos_encoding = self.positional_embedding.forward(x)
+        x = self.token_embedding(x)
+        x += pos_encoding
+        for layer in self.layers:
+            x = layer.forward(x, src_mask)
+        return x
+        #raise NotImplementedError("Need to implement forward pass of Encoder")
 

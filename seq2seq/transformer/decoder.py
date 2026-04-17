@@ -46,7 +46,13 @@ class DecoderLayer(nn.Module):
         self.value_length = value_length
 
         # Define any layers you'll need in the forward pass
-        raise NotImplementedError("Need to implement DecoderLayer layers")
+        self.masked_self_attn = MultiHeadAttention(self.num_heads, self.embedding_dim, self.qk_length, self.value_length)
+        self.norm1 = nn.LayerNorm(self.embedding_dim)
+        self.cross_attn = MultiHeadAttention(self.num_heads, self.embedding_dim, self.qk_length, self.value_length)
+        self.norm2 = nn.LayerNorm(self.embedding_dim)
+        self.ffn = FeedForwardNN(self.embedding_dim, self.ffn_hidden_dim)
+        self.norm3 = nn.LayerNorm(self.embedding_dim)
+        #raise NotImplementedError("Need to implement DecoderLayer layers")
 
 
     def forward(
@@ -59,7 +65,16 @@ class DecoderLayer(nn.Module):
         """
         The forward pass of the DecoderLayer.
         """
-        raise NotImplementedError("Need to implement DecoderLayer forward pass.")
+        self_attn= self.masked_self_attn.forward(x.clone(), x.clone(), x.clone(), src_mask)
+        x = self.norm1(self_attn + x)
+        if enc_x is not None:
+            cross_attn = self.cross_attn.forward(x.clone(), x.clone(), x.clone(), tgt_mask)
+            x = self.norm2(cross_attn + x)
+        ffn_out =  self.ffn.forward(x)
+        x = self.norm3(x + ffn_out)
+        return x
+
+        #raise NotImplementedError("Need to implement DecoderLayer forward pass.")
 
 
 class Decoder(nn.Module):
@@ -111,7 +126,10 @@ class Decoder(nn.Module):
         # so we'll have to first create some kind of embedding
         # and then use the other layers we've implemented to
         # build out the Transformer decoder.
-        raise NotImplementedError("Need to implement Decoder layers")
+        self.positional_embedding = PositionalEncoding(self.embedding_dim)
+        self.token_embedding = nn.Embedding(self.vocab_size, self.embedding_dim)
+        self.layers = nn.ModuleList([DecoderLayer(self.num_heads, self.embedding_dim, self.ffn_hidden_dim, self.qk_length, self.value_length) for i in range(6)])
+        #raise NotImplementedError("Need to implement Decoder layers")
 
     def forward(
         self,
@@ -123,4 +141,9 @@ class Decoder(nn.Module):
         """
         The forward pass of the Decoder.
         """
-        raise NotImplementedError("Need to implement forward pass of Decoder")
+        x = self.token_embedding(x)
+        x = self.positional_embedding(x)
+        for layer in self.layers:
+            x = layer.forward(x, enc_x, tgt_mask, src_mask)
+        return x
+        #raise NotImplementedError("Need to implement forward pass of Decoder")

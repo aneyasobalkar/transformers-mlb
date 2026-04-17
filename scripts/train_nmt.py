@@ -19,6 +19,7 @@ run = wandb.init(
         "architecture": "transformer",
         "dataset": "fr-en-euro",
         "epochs": 10,
+
     },
 )
 
@@ -65,12 +66,12 @@ def train_nmt():
 
     data_path = Path("data/nmt/europarl/")
     dataset = FrEnDataset(data_path)
-    dataloader = DataLoader(dataset, batch_size=4, shuffle=True, collate_fn=collate_fn)
+    dataloader = DataLoader(dataset, batch_size=2, shuffle=True, collate_fn=collate_fn)
 
     vocab_size = len(tokenizer.vocab)
     num_layers = 6
     num_heads = 8
-    embedding_dim = 512
+    embedding_dim = 256
     ffn_hidden_dim = 4 * embedding_dim  # standard practice
     qk_length = embedding_dim // num_heads # standard practice (note that qk_length is a per-head dqk)
     value_length = embedding_dim // num_heads # standard practice
@@ -88,6 +89,8 @@ def train_nmt():
             return step / warmup_steps
         else:
             return (warmup_steps**0.5) / (step**0.5)
+        
+    print("INITIALIZING MODEL")
 
     model = Transformer(
         pad_idx=tokenizer.pad_token_id,
@@ -103,8 +106,11 @@ def train_nmt():
         device=device,
     ).to(device)
 
+    print("INITIALIZED MODEL")
+    print(f"Allocated: {torch.cuda.memory_allocated() / 1024**2:.2f} MB")
+
     # TODO: loss shouldn't include pad tokens, so it should ignore pad token ids
-    criterion = nn.CrossEntropyLoss(ignore_index=...)
+    criterion = nn.CrossEntropyLoss(ignore_index= tokenizer.pad_token_id)
     optimizer = optim.AdamW(model.parameters(), lr=base_lr, betas=[0.9, 0.98], eps=1e-9)
     scheduler = LambdaLR(optimizer, lr_lambda=lr_lambda)
 
@@ -121,7 +127,7 @@ def train_nmt():
 
                 # TODO: if the input is up to the second-last token,
                 # what should the output be?
-                tgt_output = ...
+                tgt_output = tgt[:, 1:].long()
 
                 optimizer.zero_grad()
 
@@ -161,4 +167,5 @@ def train_nmt():
 
 
 if __name__ == "__main__":
+    print("RUNNING TRAIN NMT")
     train_nmt()
